@@ -2,7 +2,7 @@
 
 A bilinear MLP trained on `(a + b) mod 113` groks to **100% test accuracy on
 8,938 held-out pairs**, and the algorithm it learned can then be read directly
-out of the weights — no activations, no probes, no sampling.
+out of the weights. It needs no activations, no probes and no sampling.
 
 The point of a bilinear layer is that it contracts exactly into a quadratic
 form, so weight-space analysis is analytic rather than approximate
@@ -20,8 +20,8 @@ committed JSON file you can check it against:
 | seed table | `sweeps.py` | `results/seed_sweep.json` |
 | hyperparameter table | `sweeps.py` | `results/hparam_sweep.json` |
 
-`python verify.py` re-derives every number quoted above — in the tables *and in
-the prose* — from those files and exits nonzero on any mismatch. The prose is
+`python verify.py` re-derives every number quoted above from those files, in the
+tables *and in the prose*, and exits nonzero on any mismatch. The prose is
 checked because that is where the last two errors lived: a table cell copied
 from a 30,000-epoch run into a section documenting the 25,000-epoch default,
 and a sentence saying eight settings generalised when eight is the number that
@@ -34,8 +34,8 @@ Each hidden neuron reads `a` and `b` through its own pair of length-113
 embeddings. In the grokked model those embeddings are **single Fourier
 frequencies**: importance-weighted single-frequency purity is **0.949**, and the
 `a`-embedding and `b`-embedding of a neuron land on the *same* frequency with
-importance-weighted agreement **1.000** — exactly the condition for the product
-term to produce `cos(w(a+b))`.
+importance-weighted agreement **1.000**. That is exactly the condition for the
+product term to produce `cos(w(a+b))`.
 
 ![Neuron-level Fourier structure](results/grok_neuron_frequencies.png)
 
@@ -52,7 +52,7 @@ transformer routes every token through one shared embedding matrix of rank
 ≤ `d_model`, so its neurons are forced to reuse a small frequency basis. Here
 each neuron owns its own embeddings, nothing couples them, and nothing rewards
 reuse. That predicts the frequency count should track hidden width rather than
-sit at a fixed small number — which is what happens:
+sit at a fixed small number. That is what happens:
 
 | hidden width | 8 | 16 | 32 | 48 | 64 | 128 | 256 | 512 |
 |---|---|---|---|---|---|---|---|---|
@@ -86,7 +86,7 @@ B_k = [[B_aa, B_ab],        f_k(a,b) = B_aa[a,a] + B_bb[b,b] + 2·B_ab[a,b]
        [B_abᵀ, B_bb]]
 ```
 
-so `B_ab` is the only term that couples `a` and `b` — it is where `+ mod P` has
+so `B_ab` is the only term that couples `a` and `b`, so it is where `+ mod P` has
 to be implemented. And it plainly is: the anti-diagonal stripe sits at
 `a + b = k` and wraps around at the modulus. Collapsing `B_ab` onto
 `s = (a+b) mod P` gives a spike exactly at `s = k`.
@@ -98,8 +98,8 @@ the grokked model, versus **0.073** in the memorizing control.
 
 **One caveat that turns out to matter a lot.** A one-hot input only ever reads
 the *diagonal* of `B_aa` and `B_bb`. Their off-diagonals are unconstrained by the
-task and hold **98.8%** of those blocks' energy. So eigendecomposing the full
-226×226 `B_k` — the obvious thing to do — measures mostly unconstrained
+task and hold **98.8%** of those blocks' energy. The obvious move is to
+eigendecompose the full 226×226 `B_k`, but that measures mostly unconstrained
 directions, and its rank statistics are close to meaningless here. The
 participation ratio of the full `B_k` is **112 of 226** for the model that
 generalizes and **35 of 226** for the one that memorizes: it runs *backwards*.
@@ -133,7 +133,7 @@ C[a,b] = cos(θ_a + θ_b - φ)  =  cos(θ_a-φ)·cos(θ_b)  -  sin(θ_a-φ)·sin
 with `θ_a = 2πwa/P`. That is exactly rank 2, and both outer products have the
 same norm, since `‖cos‖ = ‖sin‖ = √(P/2)` over a full period. So a *clean*
 single-frequency circuit gives `σ₁ = σ₂` exactly. A ratio near 1 is the
-signature of Fourier structure, not evidence against it — which is why the old
+signature of Fourier structure, not evidence against it. That is why the old
 reading of ≈ 1.1 pointed the wrong way.
 
 None of this is a single-seed accident. `sweeps.py` repeats the grokked run at
@@ -146,10 +146,10 @@ agreement 1.000 every time, with exactly
 0.876–0.904, sufficient set 5–8. Grokking
 onset varies most, 4000–4400 epochs. Rows: `results/seed_sweep.json`.
 
-One honest asymmetry: the grokked model's *predictions* commute perfectly, but
+One asymmetry remains: the grokked model's *predictions* commute perfectly, but
 its *logits* do not (relative asymmetry 0.855). Nothing in the training set
-rewards logit-level symmetry — `(a,b)` and `(b,a)` are usually not both in a
-random 30% split — so the model learned an algorithm that is commutative in its
+rewards logit-level symmetry, because `(a,b)` and `(b,a)` are usually not both
+in a random 30% split. So the model learned an algorithm that is commutative in its
 output without learning commutativity as a weight symmetry.
 
 ## Training
@@ -164,7 +164,7 @@ It is also robust to hyperparameters, though not unconditionally. **Seven** of
 the ten settings below reach 100% test accuracy at the default 25,000 epochs.
 The three that miss fail in two different ways. `wd=0.1` at `lr=1e-3` is too
 weak: it is still climbing when training stops, having not yet crossed 90%,
-and it succeeds at the larger learning rate. `wd=10` fails at both rates — but
+and it succeeds at the larger learning rate. `wd=10` fails at both rates, but
 only at `lr=1e-3` is it simply too strong. At `lr=3e-3` it crosses 90% at epoch
 5,400 and then *decays* to 0.862 by 25,000, so the count of runs that ever
 generalise (eight) is not the count that still generalise at the end (seven).
@@ -177,8 +177,8 @@ From `results/hparam_sweep.json`:
 
 ![Seed and hyperparameter sweeps](results/sweeps.png)
 
-Grokking onset moves a lot inside the working region — epoch 1,200 at
-`lr=3e-3, wd=1` against 9,200 at `lr=1e-3, wd=0.3` — which is worth knowing
+Grokking onset moves a lot inside the working region: epoch 1,200 at
+`lr=3e-3, wd=1` against 9,200 at `lr=1e-3, wd=0.3`. That is worth knowing
 before concluding from a single short run that a setting does not generalise.
 
 ## Reproducing
@@ -220,13 +220,13 @@ checking, and the specific failures are worth listing, because most of them are
 the kind that look fine until someone runs the code:
 
 - **There was no test set.** `generate_dataset` drew 20,000 random pairs from a
-  space of 12,769 — sampling with replacement, covering 79.2% of it — and then
+  space of 12,769, sampling with replacement and covering 79.2% of it, and then
   evaluated on the exact tensor it trained on. Every reported accuracy was
   training accuracy on memorized data. On the canonical grokking task, where the
   whole question is the train/test gap.
 - **The headline finding could not have been supported by the diagnostic used.**
   σ₁/σ₂ ≈ 1 is what a Fourier circuit predicts, not what rules it out. Both
-  models here sit near the old ≈ 1.1 figure — 1.06 grokked, 1.26 memorizing — so
+  models here sit near the old ≈ 1.1 figure (1.06 grokked, 1.26 memorizing), so
   the statistic separates nothing. Worse, on the full `B_k` it is the
   *generalizing* model that looks more distributed (participation ratio 112
   versus 35), because most of that matrix is a subspace the task never
@@ -251,10 +251,9 @@ the kind that look fine until someone runs the code:
   LessWrong post was also attributed to "Nanda et al."; it is by Bart Bussmann,
   investigating one of Nanda's open problems.
 - **The README referenced `results/eigenvectors.png` while the script wrote
-  `eigenvector_analysis.png`** — it had not been written from an actual run.
+  `eigenvector_analysis.png`**, so it had not been written from an actual run.
 
-The project was AI-assisted, which is not the problem; the problem was that
-nothing was checked afterwards. Everything in the current README is generated by
+The fix was to check everything. Everything in the current README is generated by
 the code in this repo and cross-checked against the JSON it emits.
 
 ## References
@@ -281,6 +280,6 @@ MIT.
 
 ## Author
 
-Maximus Rafla —
+Maximus Rafla ·
 [GitHub](https://github.com/maximusrafla) ·
 [LinkedIn](https://www.linkedin.com/in/maximus-rafla/)
